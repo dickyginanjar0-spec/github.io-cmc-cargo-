@@ -1572,23 +1572,26 @@ async function pgStt(el) {
   $('#s-new').onclick = () => formStt(load);
   await load();
 }
-function formStt(after) {
+function formStt(after, ed) {
   if (!S.m.customer.length || !S.m.layanan.length || !S.m.titik.length) {
     return openModal(`<h2>Data master belum lengkap</h2><p class="lead">Sebelum membuat STT, isi dulu minimal 1 <b>customer</b>, 1 <b>layanan</b>, dan <b>kota tujuan</b> beserta <b>tarifnya</b> di menu Data master.</p><a class="btn pri" href="#master" onclick="closeModal()">Buka Data master</a>`);
   }
-  let koli = [{ berat_kg: '', panjang_cm: '', lebar_cm: '', tinggi_cm: '' }];
-  openModal(`<h2>STT baru</h2><div class="grid2"><form id="f-stt">
-    <label class="f">No. STT / SMB <span class="note">(isi nomor resi manual, kosongkan = nomor otomatis)</span><input id="f-no" inputmode="numeric" placeholder="contoh 020522"></label>
-    <div class="row"><label class="f">Customer<select id="f-cust">${opts(S.m.customer.filter(c => c.aktif), null, c => c.nama + ' (' + c.kode + ')')}</select></label>
-      <label class="f">Layanan<select id="f-lay">${opts(S.m.layanan.filter(l => l.aktif))}</select></label></div>
-    <div class="row"><label class="f">Kota tujuan<select id="f-tuj">${opts(S.m.titik)}</select></label>
-      <label class="f">Diantar oleh<select id="f-antar"><option value="agen">Agen di kota tujuan</option><option value="langsung">Langsung (driver kita)</option></select></label></div>
-    <div class="row"><label class="f">Nama penerima<input id="f-pen" required></label><label class="f">HP penerima<input id="f-hp" inputmode="tel"></label></div>
-    <label class="f">Alamat penerima<input id="f-alm" required></label>
-    <label class="f">Isi barang<input id="f-isi" placeholder="Opsional"></label>
+  let koli = ed ? ed.koli.map(k => ({ berat_kg: k.berat_kg ?? '', panjang_cm: k.panjang_cm ?? '', lebar_cm: k.lebar_cm ?? '', tinggi_cm: k.tinggi_cm ?? '' })) : [{ berat_kg: '', panjang_cm: '', lebar_cm: '', tinggi_cm: '' }];
+  const E = ed ? ed.s : {};
+  openModal(`<h2>${ed ? 'Ubah STT ' + esc(E.no_stt) : 'STT baru'}</h2>${ed ? '<div class="box b-warn">Perubahan tercatat di riwayat STT. Setelah disimpan, <b>cetak ulang stiker</b> dan buang stiker lama.</div>' : ''}<div class="grid2"><form id="f-stt">
+    ${ed ? '' : '<label class="f">No. STT / SMB <span class="note">(isi nomor resi manual, kosongkan = nomor otomatis)</span><input id="f-no" inputmode="numeric" placeholder="contoh 020522"></label>'}
+    <label class="f">No. DO / PO customer <span class="note">(opsional)</span><input id="f-ref" value="${esc(E.referensi)}" placeholder="contoh 26.DO.MITS.594"></label>
+    <div class="row"><label class="f">Customer<select id="f-cust">${opts(S.m.customer.filter(c => c.aktif || c.id === E.customer_id), E.customer_id, c => c.nama + ' (' + c.kode + ')')}</select></label>
+      <label class="f">Layanan<select id="f-lay">${opts(S.m.layanan.filter(l => l.aktif || l.id === E.layanan_id), E.layanan_id)}</select></label></div>
+    <div class="row"><label class="f">Kota tujuan<select id="f-tuj">${opts(S.m.titik, E.titik_tujuan_id)}</select></label>
+      <label class="f">Diantar oleh<select id="f-antar"><option value="agen">Agen di kota tujuan</option><option value="langsung" ${E.cara_antar === 'langsung' ? 'selected' : ''}>Langsung (driver kita)</option></select></label></div>
+    <div class="row"><label class="f">Nama penerima<input id="f-pen" value="${esc(E.penerima_nama)}" required></label><label class="f">HP penerima<input id="f-hp" value="${esc(E.penerima_hp)}" inputmode="tel"></label></div>
+    <label class="f">Alamat penerima<input id="f-alm" value="${esc(E.penerima_alamat)}" required></label>
+    <label class="f">Isi barang<input id="f-isi" value="${esc(E.isi_barang)}" placeholder="Opsional"></label>
+    ${ed ? '<label class="f">Alasan perubahan<input id="f-alasan" required placeholder="contoh: salah input alamat"></label>' : ''}
     <label class="f">Koli <span class="note">(berat kg · P × L × T cm)</span></label><div id="f-koli"></div>
     <div class="bar" style="margin-top:10px"><button type="button" id="f-add">+ Koli</button><button type="button" id="f-dup">Salin koli terakhir</button></div>
-    <button class="pri" style="width:100%">Simpan STT & cetak stiker</button></form><div class="res" id="f-res"></div></div>`);
+    <button class="pri" style="width:100%">${ed ? 'Simpan perubahan' : 'Simpan STT & cetak stiker'}</button></form><div class="res" id="f-res"></div></div>`);
   const draw = () => { $('#f-koli').innerHTML = koli.map((k, i) => `<div class="koli"><span>${i + 1}</span>${['berat_kg', 'panjang_cm', 'lebar_cm', 'tinggi_cm'].map(f => `<input aria-label="${f} koli ${i + 1}" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(k[f])}" placeholder="${{ berat_kg: 'kg', panjang_cm: 'P', lebar_cm: 'L', tinggi_cm: 'T' }[f]}">`).join('')}<button type="button" class="sm" data-del="${i}" ${koli.length < 2 ? 'disabled' : ''} aria-label="Hapus koli">×</button></div>`).join(''); calc(); };
   const cur = () => ({ customer_id: $('#f-cust').value, layanan_id: $('#f-lay').value, titik_tujuan_id: $('#f-tuj').value, koli });
   const calc = () => { const c = hitung(cur()); if (!c) return;
@@ -1610,26 +1613,64 @@ function formStt(after) {
     if (koli.some(k => !(+k.berat_kg > 0))) return toast('Isi berat setiap koli', true);
     const btn = e.submitter || $('#f-stt button.pri'); btn.disabled = true;
     try {
-      const r = await q(sb.rpc('buat_stt', { p: { ...cur(), penerima_nama: $('#f-pen').value, penerima_alamat: $('#f-alm').value, penerima_hp: $('#f-hp').value, isi_barang: $('#f-isi').value, cara_antar: $('#f-antar').value, no_stt: $('#f-no').value } }));
-      toast(`${r.no_stt} tersimpan`); closeModal(); after && after(); detailStt(r.no_stt, true);
+      const data = { ...cur(), penerima_nama: $('#f-pen').value, penerima_alamat: $('#f-alm').value, penerima_hp: $('#f-hp').value, isi_barang: $('#f-isi').value, cara_antar: $('#f-antar').value, referensi: $('#f-ref').value };
+      if (ed) {
+        const r = await q(sb.rpc('ubah_stt', { p_id: E.id, p: { ...data, alasan: $('#f-alasan').value } }));
+        toast(`${r.no_stt} diubah · cetak ulang stiker`); closeModal(); after && after(); detailStt(r.no_stt, 'ubah');
+      } else {
+        const r = await q(sb.rpc('buat_stt', { p: { ...data, no_stt: $('#f-no').value } }));
+        toast(`${r.no_stt} tersimpan`); closeModal(); after && after(); detailStt(r.no_stt, true);
+      }
     } catch (err) { btn.disabled = false; }
   };
 }
 async function detailStt(no, baru) {
   const s = await q(sb.from('v_stt').select('*').eq('no_stt', no).single());
   const koli = await q(sb.from('koli').select('*').eq('stt_id', s.id).order('created_at'));
+  const riw = await q(sb.from('stt_riwayat').select('aksi,oleh_nama,waktu').eq('stt_id', s.id).order('waktu'));
+  const bisaUbah = isAdmin() && s.status !== 'batal' && !s.scan_pertama && !s.invoice_id;
   openModal(`<h2>${esc(s.no_stt)} ${tag(s.status)}</h2>
-    ${baru ? '<div class="box b-ok">STT tersimpan. Cetak stiker dan tempel satu stiker di setiap koli.</div>' : ''}
+    ${baru === 'ubah' ? '<div class="box b-warn">STT diubah. Cetak ulang stiker dan buang stiker lama.</div>' : baru ? '<div class="box b-ok">STT tersimpan. Cetak stiker dan tempel satu stiker di setiap koli.</div>' : ''}
     <p style="margin:0">${esc(s.customer)} → <b>${esc(s.penerima_nama)}</b>, ${esc(s.penerima_alamat)}, ${esc(s.tujuan)}${s.penerima_hp ? ' · ' + esc(s.penerima_hp) : ''}</p>
-    <p class="note">${esc(s.layanan)} · ${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b> · ${rp(s.total_biaya)}${s.isi_barang ? ' · ' + esc(s.isi_barang) : ''}</p>
+    <p class="note">${esc(s.layanan)} · ${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b> · ${rp(s.total_biaya)}${s.isi_barang ? ' · ' + esc(s.isi_barang) : ''}${s.referensi ? ' · DO/PO ' + esc(s.referensi) : ''}</p>
     <div class="scroll"><table><tr><th>Koli</th><th class="num">Berat</th><th class="num">P×L×T</th></tr>${koli.map(k => `<tr><td>${esc(k.no_koli)}</td><td class="num">${num(k.berat_kg)} kg</td><td class="num">${k.panjang_cm ? `${num(k.panjang_cm)}×${num(k.lebar_cm)}×${num(k.tinggi_cm)}` : '–'}</td></tr>`).join('')}</table></div>
     <div class="bar" style="margin-top:14px"><select id="d-uk" style="width:auto"><option value="label">Stiker label 100×70 mm</option><option value="a4">Kertas A4 (8 per halaman)</option></select>
-      <button class="pri" id="d-print">Cetak stiker</button><a class="btn" href="#lacak/${encodeURIComponent(s.no_stt)}" onclick="closeModal()">Lacak</a><span class="sp"></span>
-      ${s.status === 'draft' && isAdmin() ? '<button class="dang" id="d-batal">Batalkan STT</button>' : ''}</div>`);
+      <button class="pri" id="d-print">Cetak stiker</button><button id="d-resi">Cetak resi</button><a class="btn" href="#lacak/${encodeURIComponent(s.no_stt)}" onclick="closeModal()">Lacak</a><span class="sp"></span>
+      ${bisaUbah ? '<button id="d-ubah">Ubah STT</button>' : ''}${s.status === 'draft' && isAdmin() ? '<button class="dang" id="d-batal">Batalkan STT</button>' : ''}</div>
+    ${isAdmin() && !bisaUbah && s.status !== 'batal' ? '<p class="note">STT yang sudah discan tidak bisa diubah. Kalau ada kesalahan, batalkan (selama masih draft) lalu buat STT baru.</p>' : ''}
+    ${riw.length ? `<details style="margin-top:10px"><summary class="note">Riwayat STT (${riw.length})</summary><div class="scroll"><table><tr><th>Waktu</th><th>Oleh</th><th>Aksi</th></tr>${riw.map(r => `<tr><td>${tf(r.waktu)}</td><td>${esc(r.oleh_nama || '')}</td><td>${esc(r.aksi)}</td></tr>`).join('')}</table></div></details>` : ''}`);
   $('#d-print').onclick = () => cetakStiker(s, koli, $('#d-uk').value);
-  if ($('#d-batal')) $('#d-batal').onclick = async () => { if (!confirm('Batalkan STT ini?')) return; await q(sb.from('stt').update({ status: 'batal' }).eq('id', s.id)); toast('STT dibatalkan'); closeModal(); go(); };
+  $('#d-resi').onclick = () => cetakResi(s, koli);
+  if ($('#d-ubah')) $('#d-ubah').onclick = () => formStt(() => go(), { s, koli });
+  if ($('#d-batal')) $('#d-batal').onclick = async () => { const a = prompt('Alasan pembatalan STT ' + s.no_stt + ':'); if (!a || !a.trim()) return; await q(sb.rpc('batal_stt', { p_id: s.id, p_alasan: a })); toast('STT dibatalkan'); closeModal(); go(); };
 }
 let LOGO_BARU;
+function cetakResi(s, koli) {
+  const w = window.open('', '_blank'); if (!w) return toast('Pop-up diblokir. Izinkan pop-up untuk mencetak.', true);
+  const pt = S.pt, ket = (pt.ketentuan || '').trim();
+  const lembar = judul => `<section class="r"><header><div class="pt">${pt.logo ? `<img src="${pt.logo}">` : ''}<div><b>${esc(pt.nama)}</b><br><small>${esc(pt.alamat || '')}${pt.telepon ? ' · ' + esc(pt.telepon) : ''}</small></div></div>
+      <div class="no"><small>SURAT MUATAN BARANG</small><b>${esc(s.no_stt)}</b><small>${tgl(s.created_at)} · ${esc(judul)}</small></div><div class="qr">${qrSvg(s.no_stt, 90)}</div></header>
+    <div class="dua"><div><small>Pengirim</small><b>${esc(s.customer)}</b><span>${esc(s.customer_alamat || '')}${s.customer_hp ? ' · ' + esc(s.customer_hp) : ''}</span></div>
+      <div><small>Penerima · ${esc(s.tujuan)}</small><b>${esc(s.penerima_nama)}</b><span>${esc(s.penerima_alamat)}${s.penerima_hp ? ' · ' + esc(s.penerima_hp) : ''}</span></div></div>
+    <table><tr><th>Koli</th><th>Isi barang</th><th class="n">Berat</th><th class="n">P×L×T (cm)</th></tr>
+      ${koli.map((k, i) => `<tr><td>${esc(k.no_koli)}</td><td>${i === 0 ? esc(s.isi_barang || '') : ''}</td><td class="n">${num(k.berat_kg)} kg</td><td class="n">${k.panjang_cm ? `${num(k.panjang_cm)}×${num(k.lebar_cm)}×${num(k.tinggi_cm)}` : '–'}</td></tr>`).join('')}</table>
+    <div class="tot"><span>${esc(s.layanan)}${s.referensi ? ' · DO/PO ' + esc(s.referensi) : ''}</span><span>${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b> · <b>${rp(s.total_biaya)}</b></span></div>
+    ${ket ? `<div class="ket"><b>Ketentuan pengiriman</b><br>${esc(ket).replace(/\n/g, '<br>')}</div>` : ''}
+    <div class="ttd"><span>Pengirim<br><br><br>(..................)</span><span>Petugas ${esc(pt.nama)}<br><br><br>(..................)</span><span>Penerima, tgl & cap<br><br><br>(..................)</span></div></section>`;
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resi ${esc(s.no_stt)}</title><style>
+    @page{size:A4;margin:8mm}*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;color:#000;font-size:9.5pt}
+    .r{height:136mm;padding:2mm 0;overflow:hidden;display:flex;flex-direction:column;gap:2mm}.r+.r{border-top:1px dashed #777;padding-top:4mm}
+    header{display:grid;grid-template-columns:1fr auto auto;gap:4mm;align-items:center;border-bottom:1.5pt solid #000;padding-bottom:2mm}
+    .pt{display:flex;gap:3mm;align-items:center}.pt img{height:12mm;max-width:35mm;object-fit:contain}small{font-size:7.5pt;color:#333}
+    .no{text-align:right;display:flex;flex-direction:column}.no b{font-size:16pt;letter-spacing:.5px}.qr svg{width:20mm;height:20mm}
+    .dua{display:grid;grid-template-columns:1fr 1fr;gap:4mm}.dua div{border:1px solid #999;padding:2mm;display:flex;flex-direction:column}.dua b{font-size:10.5pt}
+    table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:1mm 1.5mm;text-align:left;font-size:8.5pt}.n{text-align:right}
+    .tot{display:flex;justify-content:space-between;gap:3mm;font-size:8.5pt}.ket{font-size:7pt;line-height:1.3;border:1px solid #ccc;padding:1.5mm}
+    .ttd{display:flex;justify-content:space-between;margin-top:auto;font-size:8pt;text-align:center}
+    </style></head><body>${lembar('Lembar pengirim')}${lembar('Lembar arsip / POD')}
+    <script>window.onload=()=>setTimeout(()=>window.print(),200)<\/script></body></html>`);
+  w.document.close();
+}
 function cetakStiker(s, koli, uk) {
   const w = window.open('', '_blank'); if (!w) return toast('Pop-up diblokir. Izinkan pop-up untuk mencetak.', true);
   const label = uk === 'label';
@@ -1669,12 +1710,15 @@ async function pgScan(el) {
   opt();
   $('#sc-j').onclick = e => { if (e.target.dataset.j) { jenisScan = e.target.dataset.j; opt(); setFeed('n', 'Siap scan.'); } };
   let n = 0; const setFeed = (c, a, b) => { const f = $('#sc-feed'); f.className = 'feed f-' + c; f.innerHTML = esc(a) + (b ? `<small>${esc(b)}</small>` : ''); };
-  let busy = false;
+  let busy = false; const okSesi = new Set();
   const doScan = async code => {
-    code = (code || '').trim().toUpperCase(); if (!code || busy) return; busy = true;
+    code = (code || '').trim().toUpperCase(); if (!code || busy) return;
+    const kunci = jenisScan + '|' + ($('#sc-m')?.value || '') + '|' + code;
+    if (okSesi.has(kunci)) { setFeed('warn', 'Sudah discan · ' + code, 'Koli ini sudah tercatat di sesi ini, tidak dihitung lagi.'); return; }
+    busy = true;
     try {
       const r = await q(sb.rpc('scan_koli', { p_kode: code, p_jenis: jenisScan, p_manifest: jenisScan === 'muat' ? ($('#sc-m')?.value || null) : null, p_titik: jenisScan === 'bongkar' ? ($('#sc-t')?.value || null) : null }));
-      setFeed(r.level, r.judul, r.pesan); beep(r.level); if (r.level !== 'bad') $('#sc-cnt').textContent = `${++n} tercatat`;
+      setFeed(r.level, r.judul, r.pesan); beep(r.level); if (r.level !== 'bad') { okSesi.add(kunci); $('#sc-cnt').textContent = `${++n} tercatat`; }
       const tr = document.createElement('tr'); tr.innerHTML = `<td>${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</td><td>${esc(code)}</td><td><span class="tag t-${r.level}">${esc(r.judul)}</span></td>`;
       $('#sc-log tr').after(tr);
     } catch (e) { setFeed('bad', 'Gagal', e.message); beep('bad'); }
@@ -1692,7 +1736,7 @@ async function pgScan(el) {
         if (det) { const c = await det.detect(v); code = c[0]?.rawValue; }
         else if (window.jsQR) { cv = cv || document.createElement('canvas'); const w = cv.width = Math.min(640, v.videoWidth), h = cv.height = Math.round(v.videoHeight * w / v.videoWidth); const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(v, 0, 0, w, h); code = jsQR(x.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' })?.data; }
       }
-      if (code && !(code === last && Date.now() - lastT < 3000)) { last = code; lastT = Date.now(); await doScan(code); }
+      if (code && !(code === last && Date.now() - lastT < 8000)) { last = code; lastT = Date.now(); await doScan(code); }
     } catch (e) {}
     timer = setTimeout(tick, 180);
   };
@@ -1841,110 +1885,4 @@ const MS = {
     help: 'Tarif khusus customer dipakai lebih dulu daripada tarif umum. Tarif dengan tanggal berlaku terbaru yang dipakai.',
     f: [['layanan_id', 'Layanan', { ref: 'layanan', req: 1 }], ['titik_tujuan_id', 'Kota tujuan', { ref: 'titik', req: 1 }], ['customer_id', 'Khusus customer', { ref: 'customer', empty: 'Semua customer (tarif umum)' }],
       ['harga_per_kg', 'Harga per kg (Rp)', { n: 1, req: 1 }], ['min_kg', 'Minimum kg per STT', { n: 1, def: 0 }], ['berlaku_mulai', 'Berlaku mulai', { date: 1 }], ['aktif', 'Aktif', { cb: 1 }]] },
-  agen: { l: 'Agen', cols: [['nama', 'Nama'], [r => nm('titik', r.titik_id), 'Titik'], ['hp_wa', 'WA']], help: 'Setiap agen punya link sendiri. Kirim link itu ke WA agen; agen cukup membukanya tanpa login untuk konfirmasi barang diterima.',
-    f: [['nama', 'Nama agen', { req: 1 }], ['titik_id', 'Titik / kota', { ref: 'titik', req: 1 }], ['kontak_nama', 'Nama kontak'], ['hp_wa', 'No. WA', { ph: '62812…' }], ['aktif', 'Aktif', { cb: 1 }]] },
-  armada: { l: 'Armada', cols: [['plat', 'Plat'], ['jenis', 'Jenis']], f: [['plat', 'Plat nomor', { req: 1 }], ['jenis', 'Jenis', { ph: 'Fuso, CDD, Wingbox…' }], ['aktif', 'Aktif', { cb: 1 }]] },
-  driver: { l: 'Driver', cols: [['nama', 'Nama'], ['hp', 'HP']], f: [['nama', 'Nama', { req: 1 }], ['hp', 'HP / WA'], ['aktif', 'Aktif', { cb: 1 }]] }
-};
-async function pgMaster(el) {
-  let tab = location.hash.split('/')[1]; if (!MS[tab]) tab = 'customer';
-  const urutan = ['titik', 'layanan', 'rute', 'tarif', 'customer', 'agen', 'armada', 'driver'];
-  el.innerHTML = `<h1>Data master</h1><p class="lead">Isi berurutan: kota/titik → layanan → rute → tarif → customer → agen → armada & driver.</p>
-    <div class="seg" id="ms">${urutan.map(k => `<button type="button" data-t="${k}" class="${k === tab ? 'on' : ''}">${MS[k].l} <span class="note">${(S.m[k] || []).length}</span></button>`).join('')}</div><div id="mb"></div>`;
-  $('#ms').onclick = e => { const b = e.target.closest('button'); if (b) history.replaceState(null, '', '#master/' + b.dataset.t), pgMaster(el); };
-  const b = $('#mb'), c = MS[tab];
-  if (tab === 'rute') return masterRute(b, () => pgMaster(el));
-  const rows = S.m[tab] || [];
-  b.innerHTML = `<div class="bar">${c.help ? `<span class="note" style="max-width:70ch">${esc(c.help)}</span>` : ''}<span class="sp"></span><button class="pri" id="mn">+ ${esc(c.l)}</button></div>
-    <div class="panel scroll">${rows.length ? `<table><tr>${c.cols.map(x => `<th>${x[1]}</th>`).join('')}${tab === 'agen' ? '<th>Link</th>' : ''}<th>Status</th></tr>
-      ${rows.map(r => `<tr class="click" data-id="${r.id}">${c.cols.map(x => `<td>${esc(typeof x[0] === 'function' ? x[0](r) : r[x[0]])}</td>`).join('')}${tab === 'agen' ? `<td><button class="sm" data-link="${r.id}">Kirim link</button></td>` : ''}<td>${'aktif' in r ? (r.aktif ? 'aktif' : '<span class="tag">nonaktif</span>') : ''}</td></tr>`).join('')}</table>` : '<p class="note">Belum ada data.</p>'}</div>`;
-  $('#mn').onclick = () => masterForm(tab, null, () => pgMaster(el));
-  $$('tr.click', b).forEach(tr => tr.onclick = e => { if (e.target.dataset.link) return; masterForm(tab, rows.find(r => r.id === tr.dataset.id), () => pgMaster(el)); });
-  $$('[data-link]', b).forEach(bt => bt.onclick = () => linkAgen(rows.find(r => r.id === bt.dataset.link)));
-}
-function linkAgen(a) {
-  const url = location.origin + location.pathname + '#agen=' + a.token;
-  const msg = `Halo ${a.kontak_nama || a.nama}, ini link konfirmasi barang diterima dari ${S.pt.nama} untuk agen ${nm('titik', a.titik_id)}:\n${url}\nSimpan link ini. Buka setiap kali barang sudah diserahkan ke penerima.`;
-  openModal(`<h2>Link agen ${esc(a.nama)}</h2><p class="lead">Agen tidak perlu install aplikasi atau login. Siapa pun yang memegang link ini bisa mengonfirmasi kiriman ke ${esc(nm('titik', a.titik_id))}, jadi kirim hanya ke agen yang bersangkutan.</p>
-    <div class="copyline"><code>${esc(url)}</code><button class="sm" id="lc">Salin</button></div>
-    <div class="bar" style="margin-top:12px">${a.hp_wa ? `<a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/${esc(a.hp_wa.replace(/\D/g, '').replace(/^0/, '62'))}?text=${encodeURIComponent(msg)}">Kirim lewat WA</a>` : '<span class="note">Isi No. WA agen untuk kirim langsung.</span>'}<a class="btn" target="_blank" rel="noopener" href="${esc(url)}">Buka halaman agen</a></div>`);
-  $('#lc').onclick = async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Tersalin'; } catch (er) { e.target.textContent = 'Salin manual'; } };
-}
-function masterForm(tab, r, after) {
-  const c = MS[tab]; const isNew = !r; r = r || Object.fromEntries(c.f.map(([k, , o = {}]) => [k, o.cb ? true : o.def ?? (o.date ? today() : '')]));
-  const field = ([k, l, o = {}]) => o.cb ? `<label class="f" style="padding-top:26px"><input type="checkbox" id="mf-${k}" ${r[k] ? 'checked' : ''}> ${esc(l)}</label>`
-    : o.sel ? `<label class="f">${esc(l)}<select id="mf-${k}">${o.sel.map(([v, t]) => `<option value="${v}" ${r[k] === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`
-    : o.ref ? `<label class="f">${esc(l)}<select id="mf-${k}">${opts(S.m[o.ref], r[k], x => x.nama, o.empty || '— pilih —')}</select></label>`
-    : o.ta ? `<label class="f">${esc(l)}<textarea id="mf-${k}" rows="2">${esc(r[k])}</textarea></label>`
-    : `<label class="f">${esc(l)}<input id="mf-${k}" ${o.n ? 'inputmode="decimal"' : ''} ${o.date ? 'type="date"' : ''} value="${esc(r[k] ?? '')}" placeholder="${esc(o.ph || '')}"></label>`;
-  openModal(`<h2>${isNew ? 'Tambah' : 'Ubah'} ${esc(c.l.toLowerCase())}</h2>
-    ${isNew && c.presets ? `<div class="bar"><span class="note">Isi cepat:</span>${c.presets.map((p, i) => `<button type="button" class="sm" data-pre="${i}">${esc(p[0])}</button>`).join('')}</div>` : ''}
-    <form id="mfo"><div class="row">${c.f.map(field).join('')}</div><div class="bar" style="margin-top:14px"><button class="pri">Simpan</button><span class="sp"></span>${!isNew ? '<button type="button" class="dang" id="mf-del">Hapus</button>' : ''}</div></form>`);
-  $$('[data-pre]').forEach(b => b.onclick = () => Object.entries(c.presets[b.dataset.pre][1]).forEach(([k, v]) => { const i = $('#mf-' + k); if (i) i.value = v; }));
-  $('#mfo').onsubmit = async e => { e.preventDefault(); const o = {};
-    for (const [k, l, x = {}] of c.f) { const i = $('#mf-' + k); let v = x.cb ? i.checked : i.value.trim();
-      if (x.n) v = v === '' ? null : Number(String(v).replace(/\./g, '').replace(',', '.')); if (v === '' || (x.ref && !v)) v = null;
-      if (x.req && (v == null || v === '' || Number.isNaN(v))) return toast(`Isi ${l}`, true); if (x.n && Number.isNaN(v)) return toast(`${l} harus angka`, true); o[k] = v; }
-    if (tab === 'layanan' && o.satuan_volume === 'm3' && !o.kg_per_m3) return toast('Isi kg per m³ untuk layanan laut', true);
-    if (isNew) await q(sb.from(tab).insert(o)); else await q(sb.from(tab).update(o).eq('id', r.id));
-    await loadMaster(tab); toast('Tersimpan'); closeModal(); after(); };
-  if ($('#mf-del')) $('#mf-del').onclick = async () => { if (!confirm('Hapus data ini? Kalau sudah dipakai di transaksi, sebaiknya nonaktifkan saja.')) return;
-    const { error } = await sb.from(tab).delete().eq('id', r.id); if (error) return toast(/foreign key/i.test(error.message) ? 'Tidak bisa dihapus karena sudah dipakai. Nonaktifkan saja.' : error.message, true);
-    await loadMaster(tab); toast('Dihapus'); closeModal(); after(); };
-}
-function masterRute(b, after) {
-  b.innerHTML = `<div class="bar"><span class="note" style="max-width:70ch">Rute = urutan titik drop dari gudang. Titik ke-1 paling dekat, titik terakhir paling jauh. Koli yang tujuannya tidak ada di rute akan ditolak saat scan muat.</span><span class="sp"></span><button class="pri" id="rn">+ Rute</button></div>
-    ${S.m.rute.map(r => `<div class="panel click" data-id="${r.id}" style="cursor:pointer"><b>${esc(r.nama)}</b> ${r.aktif ? '' : '<span class="tag">nonaktif</span>'}<div class="note">Gudang → ${S.m.rute_titik.filter(x => x.rute_id === r.id).sort((a, c) => a.urutan - c.urutan).map(x => esc(nm('titik', x.titik_id))).join(' → ') || '(belum ada titik)'}</div></div>`).join('') || '<p class="note">Belum ada rute.</p>'}`;
-  const form = r => {
-    let list = r ? S.m.rute_titik.filter(x => x.rute_id === r.id).sort((a, c) => a.urutan - c.urutan).map(x => x.titik_id) : [];
-    openModal(`<h2>${r ? 'Ubah' : 'Tambah'} rute</h2><form id="rf"><div class="row"><label class="f">Nama rute<input id="rf-n" value="${esc(r?.nama)}" required placeholder="Jalur Selatan"></label><label class="f">Keterangan<input id="rf-k" value="${esc(r?.keterangan)}"></label></div>
-      <label class="f" style="padding-top:8px"><input type="checkbox" id="rf-a" ${!r || r.aktif ? 'checked' : ''}> Aktif</label>
-      <h3>Titik drop berurutan</h3><div id="rf-l"></div><div class="bar" style="margin-top:8px"><select id="rf-s" style="max-width:260px">${opts(S.m.titik, null, t => t.nama, '— tambah titik —')}</select></div>
-      <div class="bar" style="margin-top:14px"><button class="pri">Simpan</button><span class="sp"></span>${r ? '<button type="button" class="dang" id="rf-d">Hapus</button>' : ''}</div></form>`);
-    const draw = () => { $('#rf-l').innerHTML = list.length ? list.map((t, i) => `<div class="bar" style="margin:0 0 6px;border:1px solid var(--line);border-radius:10px;padding:6px 10px"><b style="width:1.6em">${i + 1}</b>${esc(nm('titik', t))}<span class="sp"></span>
-      <button type="button" class="sm" data-u="${i}" ${i ? '' : 'disabled'} aria-label="Naik">↑</button><button type="button" class="sm" data-d="${i}" ${i < list.length - 1 ? '' : 'disabled'} aria-label="Turun">↓</button><button type="button" class="sm dang" data-x="${i}" aria-label="Hapus">×</button></div>`).join('') : '<p class="note">Belum ada titik.</p>'; };
-    $('#rf-l').onclick = e => { const t = e.target.dataset; let i;
-      if (t.u) { i = +t.u; [list[i - 1], list[i]] = [list[i], list[i - 1]]; } else if (t.d) { i = +t.d; [list[i + 1], list[i]] = [list[i], list[i + 1]]; } else if (t.x) list.splice(+t.x, 1); else return; draw(); };
-    $('#rf-s').onchange = e => { if (e.target.value && !list.includes(e.target.value)) list.push(e.target.value); e.target.value = ''; draw(); };
-    draw();
-    $('#rf').onsubmit = async e => { e.preventDefault(); if (!list.length) return toast('Tambahkan minimal 1 titik drop', true);
-      const o = { nama: $('#rf-n').value.trim(), keterangan: $('#rf-k').value.trim() || null, aktif: $('#rf-a').checked };
-      const id = r ? (await q(sb.from('rute').update(o).eq('id', r.id)), r.id) : (await q(sb.from('rute').insert(o).select('id').single())).id;
-      await q(sb.from('rute_titik').delete().eq('rute_id', id));
-      await q(sb.from('rute_titik').insert(list.map((t, i) => ({ rute_id: id, titik_id: t, urutan: i + 1 }))));
-      await loadMaster(['rute', 'rute_titik']); toast('Rute tersimpan'); closeModal(); after(); };
-    if ($('#rf-d')) $('#rf-d').onclick = async () => { if (!confirm('Hapus rute ini?')) return; const { error } = await sb.from('rute').delete().eq('id', r.id);
-      if (error) return toast('Rute sudah dipakai manifest. Nonaktifkan saja.', true); await loadMaster(['rute', 'rute_titik']); closeModal(); after(); };
-  };
-  $('#rn').onclick = () => form();
-  $$('.panel.click', b).forEach(p => p.onclick = () => form(S.m.rute.find(r => r.id === p.dataset.id)));
-}
-
-// ================== PENGATURAN ==================
-async function pgPengaturan(el) {
-  const us = await q(sb.from('pengguna').select('*').order('created_at'));
-  el.innerHTML = `<h1>Pengaturan</h1>
-    <form class="panel" id="pt"><h2>Perusahaan</h2><div class="row"><label class="f">Nama perusahaan<input id="pt-n" value="${esc(S.pt.nama)}" required></label><label class="f">Telepon<input id="pt-t" value="${esc(S.pt.telepon)}"></label><label class="f">Kota<input id="pt-k" value="${esc(S.pt.kota)}"></label></div>
-      <label class="f">Alamat<input id="pt-a" value="${esc(S.pt.alamat)}"></label><label class="f">Logo (PNG/JPG)<input id="pt-l" type="file" accept="image/*"></label>${S.pt.logo ? `<p><img src="${S.pt.logo}" style="height:44px"> <button type="button" id="pt-lx">Hapus logo</button></p>` : ''}<p class="note">Kode perusahaan: ${esc(S.pt.kode)}</p><button class="pri">Simpan</button></form>
-    <div class="panel"><h2>Pengguna</h2><p class="note" style="margin-top:-6px">Staf daftar akun sendiri dulu di halaman login (pakai email & password), lalu tambahkan emailnya di sini.</p>
-      <div class="scroll"><table><tr><th>Nama</th><th>HP</th><th>Peran</th><th>Status</th></tr>${us.map(u => `<tr><td>${esc(u.nama)}</td><td>${esc(u.hp || '')}</td>
-        <td>${u.peran === 'owner' || u.id === S.me.id ? esc(PERAN[u.peran]) : `<select data-u="${u.id}" style="width:auto">${['admin', 'gudang', 'driver', 'collect'].map(p => `<option value="${p}" ${p === u.peran ? 'selected' : ''}>${PERAN[p]}</option>`).join('')}</select>`}</td>
-        <td>${u.peran === 'owner' || u.id === S.me.id ? 'aktif' : `<label><input type="checkbox" data-a="${u.id}" ${u.aktif ? 'checked' : ''}> aktif</label>`}</td></tr>`).join('')}</table></div>
-      <form id="pu" class="row" style="margin-top:10px"><label class="f">Email staf<input id="pu-e" type="email" required></label><label class="f">Nama<input id="pu-n" required></label><label class="f">HP<input id="pu-h"></label>
-        <label class="f">Peran<select id="pu-p">${['admin', 'gudang', 'driver', 'collect'].map(p => `<option value="${p}">${PERAN[p]}</option>`).join('')}</select></label><label class="f" style="padding-top:26px"><button class="pri" style="width:100%">Tambah pengguna</button></label></form>
-      <p class="note">Admin: semua menu. Gudang, driver, penagihan: menu Scan dan Lacak STT.</p></div>`;
-  $('#pt').onsubmit = async e => { e.preventDefault(); await q(sb.from('perusahaan').update({ nama: $('#pt-n').value.trim(), telepon: $('#pt-t').value.trim() || null, kota: $('#pt-k').value.trim() || null, alamat: $('#pt-a').value.trim() || null, ...(LOGO_BARU !== undefined ? { logo: LOGO_BARU } : {}) }).eq('id', S.pt.id)); LOGO_BARU = undefined;
-    S.pt = await q(sb.from('perusahaan').select('*').eq('id', S.pt.id).single()); toast('Tersimpan'); renderShell(); go(); };
-  $('#pt-l').onchange = e => { const f = e.target.files[0]; if (!f) return; const img = new Image(); img.onload = () => { const r = Math.min(1, 400 / img.width, 160 / img.height), c = document.createElement('canvas'); c.width = Math.round(img.width * r); c.height = Math.round(img.height * r); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); LOGO_BARU = c.toDataURL('image/png'); URL.revokeObjectURL(img.src); toast('Logo siap, tekan Simpan'); }; img.src = URL.createObjectURL(f); };
-  if ($('#pt-lx')) $('#pt-lx').onclick = () => { LOGO_BARU = null; toast('Logo akan dihapus, tekan Simpan'); };
-  $('#pu').onsubmit = async e => { e.preventDefault(); await q(sb.rpc('tambah_pengguna', { p_email: $('#pu-e').value, p_nama: $('#pu-n').value, p_peran: $('#pu-p').value, p_hp: $('#pu-h').value || null })); toast('Pengguna ditambahkan'); pgPengaturan(el); };
-  const upd = async id => { await q(sb.rpc('atur_pengguna', { p_id: id, p_peran: $(`[data-u="${id}"]`).value, p_aktif: $(`[data-a="${id}"]`).checked })); toast('Diperbarui'); };
-  $$('[data-u],[data-a]', el).forEach(i => i.onchange = () => upd(i.dataset.u || i.dataset.a));
-}
-
-window.addEventListener('hashchange', () => { if (/^#agen=/.test(location.hash)) location.reload(); });
-start().catch(e => fatal(e.message));
-}
-</script>
-</body>
-</html>
+  agen: { l: 'Agen', cols: [['nama', 'Nama'], [r => nm('titik', r.titik_id), 'Titik'], ['hp_wa', 'WA']], help: 'Setiap agen punya link sen
