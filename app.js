@@ -34,6 +34,7 @@ window.closeModal = () => { $('#modal').classList.add('hidden'); $('#modal-body'
 function openModal(html) { $('#modal-body').innerHTML = html; $('#modal').classList.remove('hidden'); $('#modal').scrollTop = 0; }
 const opts = (rows, sel, label = r => r.nama, empty) => (empty ? `<option value="">${esc(empty)}</option>` : '') + rows.map(r => `<option value="${esc(r.id)}" ${r.id === sel ? 'selected' : ''}>${esc(label(r))}</option>`).join('');
 const isAdmin = () => ['owner', 'admin'].includes(S.me?.peran);
+const lihatHarga = () => ['owner', 'admin', 'collect'].includes(S.me?.peran);
 function qrSvg(text, size) {
   const qr = new QRLib.QRCode(-1, QRLib.L.M); qr.addData(text); qr.make();
   const n = qr.getModuleCount(); let p = '';
@@ -141,7 +142,7 @@ function renderOnboard() {
 
 // ================== SHELL ==================
 const PAGES = {
-  dashboard: ['Dashboard', pgDashboard, 1], stt: ['STT', pgStt, 1], scan: ['Scan', pgScan, 0], manifest: ['Manifest', pgManifest, 1],
+  dashboard: ['Dashboard', pgDashboard, 0], stt: ['STT', pgStt, 0], scan: ['Scan', pgScan, 0], manifest: ['Manifest', pgManifest, 0],
   lacak: ['Lacak STT', pgLacak, 0], master: ['Data master', pgMaster, 1], pengaturan: ['Pengaturan', pgPengaturan, 1]
 };
 const boleh = p => !PAGES[p][2] || isAdmin();
@@ -153,7 +154,7 @@ function renderShell() {
 let leave = null;
 async function go() {
   let p = location.hash.slice(1).split('/')[0];
-  if (!PAGES[p] || !boleh(p)) p = isAdmin() ? 'dashboard' : 'scan';
+  if (!PAGES[p] || !boleh(p)) p = 'dashboard';
   if (leave) { leave(); leave = null; }
   $$('nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p));
   const el = $('#main'); el.innerHTML = '<p class="note">Memuat…</p>';
@@ -189,8 +190,8 @@ async function pgDashboard(el) {
     <div class="kpis">${k.map(x => `<div class="kpi"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>
     <div id="routes"></div>
     <div class="grid2"><div class="panel"><h2>Perlu tindakan</h2>${al.length ? al.map(x => `<div class="alert"><span class="dot" style="background:var(--${x[0] === 'bad' ? 'red' : 'amber'})"></span><div><b>${esc(x[1])}</b><p>${esc(x[2])}</p></div></div>`).join('') : '<p class="note">Tidak ada yang perlu ditindak.</p>'}</div>
-    <div class="panel"><h2>Siap ditagih</h2><p class="note" style="margin-top:-6px">STT sudah ada bukti terima, belum masuk invoice.</p><div class="scroll"><table><tr><th>Customer</th><th class="num">STT</th><th class="num">Kg tagih</th><th class="num">Total</th></tr>
-      ${Object.keys(tagih).length ? Object.entries(tagih).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${v.n}</td><td class="num">${num(v.kg)}</td><td class="num">${rp(v.tot)}</td></tr>`).join('') : '<tr><td colspan="4" class="note">Belum ada.</td></tr>'}</table></div></div></div>`;
+    ${lihatHarga() ? `<div class="panel"><h2>Siap ditagih</h2><p class="note" style="margin-top:-6px">STT sudah ada bukti terima, belum masuk invoice.</p><div class="scroll"><table><tr><th>Customer</th><th class="num">STT</th><th class="num">Kg tagih</th><th class="num">Total</th></tr>
+      ${Object.keys(tagih).length ? Object.entries(tagih).map(([c, v]) => `<tr><td>${esc(c)}</td><td class="num">${v.n}</td><td class="num">${num(v.kg)}</td><td class="num">${rp(v.tot)}</td></tr>`).join('') : '<tr><td colspan="4" class="note">Belum ada.</td></tr>'}</table></div></div>` : ''}</div>`;
   const sttById = Object.fromEntries(stt.map(s => [s.id, s]));
   $('#routes').innerHTML = mans.map(m => routeFig(m, sttById)).join('');
 }
@@ -224,9 +225,9 @@ async function pgStt(el) {
     if ($('#s-st').value) qq = qq.eq('status', $('#s-st').value);
     const t = $('#s-q').value.trim(); if (t) qq = qq.or(`no_stt.ilike.%${t.replace(/[,()%]/g, '')}%,penerima_nama.ilike.%${t.replace(/[,()%]/g, '')}%,customer.ilike.%${t.replace(/[,()%]/g, '')}%`);
     const rows = await q(qq);
-    $('#s-list').innerHTML = rows.length ? `<table><tr><th>No STT</th><th class="hide-m">Tanggal</th><th>Customer</th><th>Tujuan</th><th class="num">Koli</th><th class="num">Kg tagih</th><th class="num hide-m">Biaya</th><th>Status</th></tr>
+    $('#s-list').innerHTML = rows.length ? `<table><tr><th>No STT</th><th class="hide-m">Tanggal</th><th>Customer</th><th>Tujuan</th><th class="num">Koli</th><th class="num">Kg tagih</th>${lihatHarga() ? '<th class="num hide-m">Biaya</th>' : ''}<th>Status</th></tr>
       ${rows.map(s => `<tr class="click" data-no="${esc(s.no_stt)}"><td><b>${esc(s.no_stt)}</b><div class="note">${esc(s.penerima_nama)}</div></td><td class="hide-m">${tgl(s.created_at)}</td><td>${esc(s.customer)}</td><td>${esc(s.tujuan)}</td>
-      <td class="num">${s.jml_koli}</td><td class="num">${num(s.berat_tagih)}</td><td class="num hide-m">${rp(s.total_biaya)}</td><td>${tag(s.status)}</td></tr>`).join('')}</table>` : '<p class="note">Belum ada STT.</p>';
+      <td class="num">${s.jml_koli}</td><td class="num">${num(s.berat_tagih)}</td>${lihatHarga() ? `<td class="num hide-m">${rp(s.total_biaya)}</td>` : ''}<td>${tag(s.status)}</td></tr>`).join('')}</table>` : '<p class="note">Belum ada STT.</p>';
     $$('#s-list tr.click').forEach(tr => tr.onclick = () => detailStt(tr.dataset.no));
   };
   let tmr; $('#s-q').oninput = () => { clearTimeout(tmr); tmr = setTimeout(load, 350); }; $('#s-st').onchange = load;
@@ -256,11 +257,11 @@ function formStt(after, ed) {
   const draw = () => { $('#f-koli').innerHTML = koli.map((k, i) => `<div class="koli"><span>${i + 1}</span>${['berat_kg', 'panjang_cm', 'lebar_cm', 'tinggi_cm'].map(f => `<input aria-label="${f} koli ${i + 1}" inputmode="decimal" data-i="${i}" data-f="${f}" value="${esc(k[f])}" placeholder="${{ berat_kg: 'kg', panjang_cm: 'P', lebar_cm: 'L', tinggi_cm: 'T' }[f]}">`).join('')}<button type="button" class="sm" data-del="${i}" ${koli.length < 2 ? 'disabled' : ''} aria-label="Hapus koli">×</button></div>`).join(''); calc(); };
   const cur = () => ({ customer_id: $('#f-cust').value, layanan_id: $('#f-lay').value, titik_tujuan_id: $('#f-tuj').value, koli });
   const calc = () => { const c = hitung(cur()); if (!c) return;
-    $('#f-res').innerHTML = `<div class="note">Berat tagih · ${esc(c.L.nama)}</div><div class="big">${num(c.tagih)} kg</div><div style="font-size:22px;font-weight:800;margin-top:6px">${c.total == null ? '<span class="t-bad tag" style="font-size:14px">Tarif belum ada</span>' : rp(c.total)}</div>
+    $('#f-res').innerHTML = `<div class="note">Berat tagih · ${esc(c.L.nama)}</div><div class="big">${num(c.tagih)} kg</div>${lihatHarga() ? `<div style="font-size:22px;font-weight:800;margin-top:6px">${c.total == null ? '<span class="t-bad tag" style="font-size:14px">Tarif belum ada</span>' : rp(c.total)}</div>` : ''}
       <div class="calc"><span>Berat aktual (${koli.length} koli)</span><span class="num ${c.basis === 'kg' ? 'win' : ''}">${num(c.kg)} kg</span>
       <span>Berat volume ${c.L.satuan_volume === 'm3' ? `(${num(c.m3)} m³ × ${num(c.L.kg_per_m3 || 1000)})` : `(P×L×T ÷ ${num(c.L.pembagi_volume)})`}</span><span class="num ${c.basis === 'vol' ? 'win' : ''}">${num(c.vol)} kg</span>
-      <span>Minimum</span><span class="num ${c.basis === 'min' ? 'win' : ''}">${num(c.min)} kg</span>
-      <span>Tarif ke ${esc(nm('titik', $('#f-tuj').value))}</span><span class="num">${c.t ? rp(c.t.harga_per_kg) + '/kg' : '–'}</span>
+      ${lihatHarga() ? `<span>Minimum</span><span class="num ${c.basis === 'min' ? 'win' : ''}">${num(c.min)} kg</span>
+      <span>Tarif ke ${esc(nm('titik', $('#f-tuj').value))}</span><span class="num">${c.t ? rp(c.t.harga_per_kg) + '/kg' : '–'}</span>` : ''}
       ${+c.L.markup_persen ? `<span>Markup layanan</span><span class="num">+${num(c.L.markup_persen)}%</span>` : ''}</div>
       <p class="note" style="margin:10px 0 0">Kotak biru = dasar tagihan, dibulatkan ke atas per ${num(c.L.pembulatan_kg)} kg. Angka final dihitung server.</p>`; };
   $('#f-koli').oninput = e => { const i = e.target.dataset.i; if (i !== undefined) { koli[i][e.target.dataset.f] = e.target.value; calc(); } };
@@ -270,7 +271,7 @@ function formStt(after, ed) {
   ['f-cust', 'f-lay', 'f-tuj'].forEach(id => $('#' + id).onchange = calc);
   draw();
   $('#f-stt').onsubmit = async e => { e.preventDefault();
-    const c = hitung(cur()); if (c && c.total == null && !confirm('Tarif untuk layanan & tujuan ini belum ada, biaya akan kosong. Tetap simpan?')) return;
+    const c = hitung(cur()); if (lihatHarga() && c && c.total == null && !confirm('Tarif untuk layanan & tujuan ini belum ada, biaya akan kosong. Tetap simpan?')) return;
     if (koli.some(k => !(+k.berat_kg > 0))) return toast('Isi berat setiap koli', true);
     const btn = e.submitter || $('#f-stt button.pri'); btn.disabled = true;
     try {
@@ -293,7 +294,7 @@ async function detailStt(no, baru) {
   openModal(`<h2>${esc(s.no_stt)} ${tag(s.status)}</h2>
     ${baru === 'ubah' ? '<div class="box b-warn">STT diubah. Cetak ulang stiker dan buang stiker lama.</div>' : baru ? '<div class="box b-ok">STT tersimpan. Cetak stiker dan tempel satu stiker di setiap koli.</div>' : ''}
     <p style="margin:0">${esc(s.customer)} → <b>${esc(s.penerima_nama)}</b>, ${esc(s.penerima_alamat)}, ${esc(s.tujuan)}${s.penerima_hp ? ' · ' + esc(s.penerima_hp) : ''}</p>
-    <p class="note">${esc(s.layanan)} · ${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b> · ${rp(s.total_biaya)}${s.isi_barang ? ' · ' + esc(s.isi_barang) : ''}${s.referensi ? ' · DO/PO ' + esc(s.referensi) : ''}</p>
+    <p class="note">${esc(s.layanan)} · ${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b>${lihatHarga() ? ' · ' + rp(s.total_biaya) : ''}${s.isi_barang ? ' · ' + esc(s.isi_barang) : ''}${s.referensi ? ' · DO/PO ' + esc(s.referensi) : ''}</p>
     <div class="scroll"><table><tr><th>Koli</th><th class="num">Berat</th><th class="num">P×L×T</th></tr>${koli.map(k => `<tr><td>${esc(k.no_koli)}</td><td class="num">${num(k.berat_kg)} kg</td><td class="num">${k.panjang_cm ? `${num(k.panjang_cm)}×${num(k.lebar_cm)}×${num(k.tinggi_cm)}` : '–'}</td></tr>`).join('')}</table></div>
     <div class="bar" style="margin-top:14px"><select id="d-uk" style="width:auto"><option value="label">Stiker label 100×70 mm</option><option value="a4">Kertas A4 (8 per halaman)</option></select>
       <button class="pri" id="d-print">Cetak stiker</button><button id="d-resi">Cetak resi</button><a class="btn" href="#lacak/${encodeURIComponent(s.no_stt)}" onclick="closeModal()">Lacak</a><span class="sp"></span>
@@ -315,7 +316,7 @@ function cetakResi(s, koli) {
       <div><small>Penerima · ${esc(s.tujuan)}</small><b>${esc(s.penerima_nama)}</b><span>${esc(s.penerima_alamat)}${s.penerima_hp ? ' · ' + esc(s.penerima_hp) : ''}</span></div></div>
     <table><tr><th>Koli</th><th>Isi barang</th><th class="n">Berat</th><th class="n">P×L×T (cm)</th></tr>
       ${koli.map((k, i) => `<tr><td>${esc(k.no_koli)}</td><td>${i === 0 ? esc(s.isi_barang || '') : ''}</td><td class="n">${num(k.berat_kg)} kg</td><td class="n">${k.panjang_cm ? `${num(k.panjang_cm)}×${num(k.lebar_cm)}×${num(k.tinggi_cm)}` : '–'}</td></tr>`).join('')}</table>
-    <div class="tot"><span>${esc(s.layanan)}${s.referensi ? ' · DO/PO ' + esc(s.referensi) : ''}</span><span>${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b> · <b>${rp(s.total_biaya)}</b></span></div>
+    <div class="tot"><span>${esc(s.layanan)}${s.referensi ? ' · DO/PO ' + esc(s.referensi) : ''}</span><span>${s.jml_koli} koli · aktual ${num(s.berat_aktual)} kg · volume ${num(s.berat_volume)} kg · <b>tagih ${num(s.berat_tagih)} kg</b>${lihatHarga() ? ` · <b>${rp(s.total_biaya)}</b>` : ''}</span></div>
     ${ket ? `<div class="ket"><b>Ketentuan pengiriman</b><br>${esc(ket).replace(/\n/g, '<br>')}</div>` : ''}
     <div class="ttd"><span>Pengirim<br><br><br>(..................)</span><span>Petugas ${esc(pt.nama)}<br><br><br>(..................)</span><span>Penerima, tgl & cap<br><br><br>(..................)</span></div></section>`;
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Resi ${esc(s.no_stt)}</title><style>
@@ -474,7 +475,7 @@ async function pgLacak(el) {
     const p = pod[0]; const target = s.lead_time_hari && s.scan_pertama ? new Date(new Date(s.scan_pertama).getTime() + s.lead_time_hari * 24 * H) : null;
     r.innerHTML = `<div class="grid2"><div class="panel"><h2>${esc(s.no_stt)} ${tag(s.status)}</h2>
       <p style="margin:0">${esc(s.customer)} → <b>${esc(s.penerima_nama)}</b>, ${esc(s.penerima_alamat)}, ${esc(s.tujuan)}</p>
-      <p class="note">${esc(s.layanan)} · ${s.jml_koli} koli · ${num(s.berat_tagih)} kg tagih · ${rp(s.total_biaya)}${target ? ' · target tiba ' + tf(target) : ''}</p>
+      <p class="note">${esc(s.layanan)} · ${s.jml_koli} koli · ${num(s.berat_tagih)} kg tagih${lihatHarga() ? ' · ' + rp(s.total_biaya) : ''}${target ? ' · target tiba ' + tf(target) : ''}</p>
       <ul class="tl">${ev.map(x => `<li><b>${esc(x[1])}</b><time>${tf(x[0])} · ${esc(x[2])}</time></li>`).join('')}</ul></div>
       <div class="panel"><h2>Bukti terima</h2>${p ? `<p style="margin:0">${esc(p.penerima_nama)} · ${tf(p.waktu)} · oleh ${esc(p.diambil_oleh)}${p.lat ? ` · <a href="https://maps.google.com/?q=${p.lat},${p.lng}" target="_blank" rel="noopener">lokasi</a>` : ''}</p>
         ${p.ttd_url || p.foto_url ? `<img class="bukti" alt="Bukti terima" src="${esc(p.ttd_url || p.foto_url)}">` : ''}`
